@@ -25,7 +25,8 @@ business_case_id = save_business_case(
     title="Financial Reporting Automation",
     description="Automate monthly reporting for an engineering services organization.",
     assumptions=assumptions,
-    results=results
+    results=results,
+    owner_id="alice"
 )
 
 

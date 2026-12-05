@@ -33,15 +33,37 @@ def initialize_database():
         )
     """)
 
+    # Inspect the existing database schema.
+    cursor.execute("PRAGMA table_info(business_cases)")
+
+    existing_columns = {
+        row[1] for row in cursor.fetchall()
+    }
+
+    # Add record ownership without deleting existing data.
+    if "owner_id" not in existing_columns:
+        cursor.execute("""
+            ALTER TABLE business_cases
+            ADD COLUMN owner_id TEXT
+        """)
+
     connection.commit()
     connection.close()
 
-def save_business_case(title, description, assumptions, results):
+def save_business_case(
+    title,
+    description,
+    assumptions,
+    results,
+    owner_id
+):
     """
     Save a financial business case to SQLite.
 
     Returns the unique ID of the saved business case.
     """
+    if not owner_id:
+        raise ValueError("Authenticated owner required")
 
     connection = sqlite3.connect(DB_PATH)
 
@@ -62,9 +84,10 @@ def save_business_case(title, description, assumptions, results):
                 annual_gross_value,
                 annual_net_value,
                 first_year_net_benefit,
-                payback_months
+                payback_months,
+                owner_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 title,
@@ -78,7 +101,8 @@ def save_business_case(title, description, assumptions, results):
                 results["annual_gross_value"],
                 results["annual_net_value"],
                 results["first_year_net_benefit"],
-                results["payback_months"]
+                results["payback_months"],
+                owner_id
             )
         )
 
@@ -89,10 +113,11 @@ def save_business_case(title, description, assumptions, results):
     finally:
         connection.close()
 
-def get_business_case(business_case_id):
-    """
-    Retrieve a business case by its unique ID.
-    """
+def get_business_case(business_case_id, owner_id):
+    """Retrieve a business case belonging to the authenticated user."""
+
+    if not owner_id:
+        raise ValueError("Authenticated owner required")
 
     connection = sqlite3.connect(DB_PATH)
     connection.row_factory = sqlite3.Row
@@ -104,21 +129,16 @@ def get_business_case(business_case_id):
             """
             SELECT *
             FROM business_cases
-            WHERE id = ?
+            WHERE id = ? AND owner_id = ?
             """,
-            (business_case_id,)
+            (business_case_id, owner_id)
         )
 
         record = cursor.fetchone()
-
-        if record is None:
-            return None
-
-        return dict(record)
+        return dict(record) if record else None
 
     finally:
         connection.close()
-
 
 if __name__ == "__main__":
     initialize_database()

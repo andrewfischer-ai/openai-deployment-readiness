@@ -1,16 +1,31 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends, Security
+from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, Field
 
+from src.authentication import authenticate_api_key, Identity
 from src.financial_engine import calculate_business_case
 from src.database import get_business_case
-
 
 # Create the API application
 app = FastAPI(
     title="AI Deployment Readiness API",
     version="1.0.0"
 )
+# Read the API key from the request header.
+# Missing keys will be handled by our authentication function.
+api_key_header = APIKeyHeader(
+    name="X-API-Key",
+    auto_error=False
+)
 
+
+def get_current_identity(
+    api_key: str | None = Security(api_key_header)
+) -> Identity:
+    """
+    Establish the caller's identity using a server-trusted key.
+    """
+    return authenticate_api_key(api_key)
 
 # Define the API input requirements
 class BusinessCaseInput(BaseModel):
@@ -29,7 +44,10 @@ def home():
 
 # Financial calculation endpoint
 @app.post("/calculate")
-def calculate(data: BusinessCaseInput):
+def calculate(
+    data: BusinessCaseInput,
+    identity: Identity = Depends(get_current_identity)
+):
 
     results = calculate_business_case(
         monthly_hours=data.monthly_hours,
@@ -43,9 +61,15 @@ def calculate(data: BusinessCaseInput):
 
 # Retrieve a saved business case
 @app.get("/business-cases/{business_case_id}")
-def retrieve_business_case(business_case_id: int):
+def retrieve_business_case(
+    business_case_id: int,
+    identity: Identity = Depends(get_current_identity)
+):
 
-    record = get_business_case(business_case_id)
+    record = get_business_case(
+        business_case_id,
+        identity.user_id
+    )
 
     if record is None:
         raise HTTPException(
