@@ -155,3 +155,80 @@ def test_saved_business_cases_require_authentication():
     response = client.get("/business-cases/3")
 
     assert response.status_code == 401
+
+def test_evaluate_investment(tmp_path, monkeypatch):
+
+    # Use an isolated test database.
+    monkeypatch.setattr(
+        database,
+        "DB_PATH",
+        tmp_path / "test_investments.db"
+    )
+
+    # Simulate the AI policy response.
+    monkeypatch.setattr(
+        "src.investment_service.answer_question",
+        lambda question, user_role: (
+            f"Simulated policy guidance for {user_role}."
+        )
+    )
+
+    # Submit an authenticated investment request.
+    response = client.post(
+        "/evaluate-investment",
+        headers={"X-API-Key": "test-program-manager-key"},
+        json={
+            "investment_name": "Financial Reporting Automation",
+            "description": "Fictional integration test",
+            "monthly_hours": 80,
+            "hourly_rate": 125,
+            "automation_percentage": 0.60,
+            "implementation_cost": 25000,
+            "annual_maintenance": 3000
+        }
+    )
+
+    assert response.status_code == 200
+
+    result = response.json()
+
+    # Verify financial calculations.
+    assert result["status"] == "evaluation_complete"
+    assert result["financial_results"]["annual_hours_saved"] == 576
+    assert result["financial_results"]["annual_net_value"] == 69000
+    assert result["financial_results"]["first_year_net_benefit"] == 44000
+
+    # Verify approval requirements.
+    assert result["approval"]["status"] == "pending_approval"
+    assert result["approval"]["approved"] is False
+
+    # Verify authenticated role reaches the policy assistant.
+    assert result["policy_guidance"] == (
+        "Simulated policy guidance for program_manager."
+    )
+
+    # Verify database persistence and ownership.
+    case_id = result["business_case_id"]
+
+    record = database.get_business_case(case_id, "bob")
+
+    assert record is not None
+    assert record["annual_net_value"] == 69000
+    assert database.get_business_case(case_id, "alice") is None
+
+def test_evaluate_investment_requires_authentication():
+
+    response = client.post(
+        "/evaluate-investment",
+        json={
+            "investment_name": "Financial Reporting Automation",
+            "description": "Unauthenticated test",
+            "monthly_hours": 80,
+            "hourly_rate": 125,
+            "automation_percentage": 0.60,
+            "implementation_cost": 25000,
+            "annual_maintenance": 3000
+        }
+    )
+
+    assert response.status_code == 401

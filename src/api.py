@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from src.authentication import authenticate_api_key, Identity
 from src.financial_engine import calculate_business_case
 from src.database import get_business_case
+from src.investment_service import evaluate_investment
 
 # Create the API application
 app = FastAPI(
@@ -35,6 +36,9 @@ class BusinessCaseInput(BaseModel):
     implementation_cost: float = Field(ge=0)
     annual_maintenance: float = Field(ge=0)
 
+class InvestmentInput(BusinessCaseInput):
+    investment_name: str = Field(min_length=1)
+    description: str = Field(min_length=1)
 
 # API health-check endpoint
 @app.get("/")
@@ -78,3 +82,28 @@ def retrieve_business_case(
         )
 
     return record
+
+@app.post("/evaluate-investment")
+def evaluate(
+    data: InvestmentInput,
+    identity: Identity = Depends(get_current_identity)
+):
+
+    financial_inputs = data.model_dump(
+        exclude={"investment_name", "description"}
+    )
+
+    result = evaluate_investment(
+        investment_name=data.investment_name,
+        description=data.description,
+        financial_inputs=financial_inputs,
+        identity=identity,
+    )
+
+    if result["status"] != "evaluation_complete":
+        raise HTTPException(
+            status_code=422,
+            detail=result
+        )
+
+    return result
