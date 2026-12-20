@@ -16,6 +16,23 @@ The prototype uses fictional training information only. It is not connected to e
 
 Separate learning demonstrations explore model tool calling, sequential and multi-investment workflows, interactive human approval, and retrieval evaluation. These demonstrations are not all integrated into the web portal.
 
+## Application demonstration
+
+The following screenshots demonstrate a live investment
+evaluation using fictional business data.
+
+### Investment request
+
+![Investment request interface](docs/screenshots/investment-input.png)
+
+### Financial evaluation and AI policy guidance
+
+![Financial results and policy guidance](docs/screenshots/financial-results-policy-guidance.png)
+
+### Saved business case retrieval
+
+![Saved business case](docs/screenshots/records-retrieval.png)
+
 ## System architecture
 
 ```mermaid
